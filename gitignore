@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Model weights (large, should not be committed)
+wan2.1-t2v-1.3b/
+gemma-4-E2B-it/
+*.safetensors
+*.bin
+*.pt
+*.ckpt
+
+# Hugging Face cache if it ends up local to the repo
+.cache/
+huggingface/
+
+# Generated output (video clips, combined videos, temp audio)
+static/videos/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Env files
+.env

@@ -1,0 +1,527 @@
+body {
+  font-family: Arial, sans-serif;
+  max-width: 900px;
+  margin: 40px auto;
+  padding: 0 20px;
+  background: #fff;
+  color: #000;
+}
+
+h1 { 
+  font-size: 18px; 
+  margin-bottom: 20px; 
+}
+
+textarea {
+  width: 100%;
+  height: 200px;
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  padding: 8px;
+  border: 1px solid #aaa;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+input[type="range"] { width: 160px; }
+
+button {
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  padding: 5px 14px;
+  border: 1px solid #aaa;
+  background: #fff;
+  cursor: pointer;
+}
+button:hover { background: #f0f0f0; }
+
+button:disabled { 
+  opacity: 0.4; 
+  cursor: not-allowed; 
+}
+
+#status-msg { 
+  font-size: 12px; 
+  color: #555; 
+  margin-top: 8px; 
+}
+
+.tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 2px solid #ccc;
+  margin-bottom: 24px;
+}
+
+.tab-btn {
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  padding: 7px 18px;
+  border: 1px solid #ccc;
+  border-bottom: none;
+  background: #f5f5f5;
+  cursor: pointer;
+  margin-right: -1px;
+  position: relative;
+  top: 2px;
+  color: #888;
+}
+.tab-btn:hover:not(:disabled) { background: #ebebeb; }
+
+.tab-btn.active {
+  background: #fff;
+  color: #000;
+  font-weight: bold;
+  border-color: #ccc;
+  border-bottom: 2px solid #fff;
+  z-index: 1;
+}
+.tab-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tab-panel { display: none; }
+
+.tab-panel.active { display: block; }
+
+#segments-output { margin-top: 20px; }
+
+.seg {
+  border: 1px solid #ccc;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.seg-header { 
+  font-size: 11px; 
+  color: #888; 
+  margin-bottom: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px; 
+}
+.seg-theme  { 
+  font-size: 15px; 
+  font-weight: bold; 
+  margin-bottom: 4px; 
+}
+
+.seg-duration { 
+  font-size: 11px; 
+  color: #888; 
+  margin-top: 4px; 
+}
+
+.model-row {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+#model-status { 
+  color: #888; 
+  font-size: 13px; 
+}
+
+#videos-output { margin-top: 20px; }
+
+.video-card {
+  border: 1px solid #ccc;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.video-card-header { 
+  font-size: 11px; 
+  color: #888; 
+  margin-bottom: 6px; 
+}
+
+.video-card-prompt { 
+  font-size: 13px; 
+  font-style: italic; 
+  color: #444; 
+  margin-bottom: 8px; 
+}
+
+.video-card video {
+  width: 100%;
+  max-width: 832px;
+  display: block;
+}
+
+.video-gen-status {
+  font-size: 12px;
+  color: #555;
+  padding: 6px 0;
+}
+
+.prompt-card {
+  border: 1px solid #ccc;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.prompt-card-text { 
+  font-size: 15px; 
+  font-weight: bold; 
+  margin-bottom: 4px; 
+}
+
+.prompt-card-header {
+  font-size: 11px; 
+  color: #888; 
+  margin-bottom: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prompt-card-chevron {
+  margin-left: auto;
+  font-size: 10px;
+  color: #aaa;
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+.prompt-card.open .prompt-card-chevron {
+  transform: rotate(180deg);
+}
+
+.prompt-card-details {
+  display: none;
+  margin-top: 10px;
+  border-top: 1px solid #eee;
+  padding-top: 10px;
+}
+
+.prompt-card.open .prompt-card-details {
+  display: block;
+}
+
+.detail-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.detail-field {
+  border: 1px solid #ccc;
+  padding: 5px 8px;
+  font-size: 12px;
+  background: #fafafa;
+}
+
+.detail-field-label {
+  font-size: 10px;
+  color: #888;
+  margin-bottom: 2px;
+}
+
+.detail-field-value {
+  font-size: 12px;
+  color: #222;
+}
+
+.detail-field-value.empty {
+  color: #bbb;
+  font-style: italic;
+}
+
+.prompt-edit-area {
+  width: 100%;
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  color: #222;
+  border: 1px solid #ccc;
+  padding: 5px 8px;
+  resize: vertical;
+  box-sizing: border-box;
+  min-height: 56px;
+  background: #fafafa;
+}
+
+.prompt-edit-area:focus {
+  outline: none;
+  border-color: #888;
+  background: #fff;
+}
+
+.prompt-apply-btn {
+  margin-top: 6px;
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  padding: 4px 12px;
+  border: 1px solid #aaa;
+  background: #fff;
+  cursor: pointer;
+}
+
+.prompt-apply-btn:hover { background: #f0f0f0; }
+
+.prompt-apply-success {
+  font-size: 11px;
+  color: #555;
+  margin-left: 8px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.prompt-apply-success.show { opacity: 1; }
+
+#concat-status-area {
+  margin-top: 16px;
+  font-size: 12px;
+  color: #555;
+}
+
+#concat-status-msg {
+  margin-bottom: 8px;
+}
+
+.combined-video-card {
+  border: 2px solid #888;
+  padding: 10px 12px;
+  margin-top: 16px;
+}
+
+.combined-video-card-header {
+  font-size: 11px;
+  color: #555;
+  font-weight: bold;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.combined-video-card video {
+  width: 100%;
+  max-width: 832px;
+  display: block;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tab-nav {
+  margin-top: 24px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.song-length-row { margin-top: 12px; }
+
+.row-label {
+  margin: 0;
+  font-size: 13px;
+}
+
+.song-length-inputs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.time-input {
+  width: 52px;
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  padding: 4px 6px;
+  border: 1px solid #aaa;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.time-unit {
+  font-size: 12px;
+  color: #555;
+}
+
+.audio-upload-area {
+  margin-top: 8px;
+}
+
+.audio-drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed #ccc;
+  padding: 36px 20px;
+  cursor: pointer;
+  background: #fafafa;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.audio-drop-zone:hover,
+.audio-drop-zone.drag-over {
+  border-color: #888;
+  background: #f0f0f0;
+}
+
+.audio-drop-icon {
+  font-size: 32px;
+  color: #bbb;
+  line-height: 1;
+}
+
+.audio-drop-label {
+  font-size: 14px;
+  color: #444;
+  font-weight: bold;
+}
+
+.audio-drop-sub {
+  font-size: 12px;
+  color: #aaa;
+}
+
+.audio-browse-btn {
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  padding: 6px 18px;
+  border: 1px solid #aaa;
+  background: #fff;
+  cursor: pointer;
+}
+
+.audio-browse-btn:hover { background: #f0f0f0; }
+
+.audio-accepted {
+  font-size: 11px;
+  color: #aaa;
+  margin-top: 4px;
+}
+
+.audio-file-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #ccc;
+  padding: 12px 14px;
+  background: #fafafa;
+}
+
+.audio-file-icon {
+  font-size: 24px;
+  color: #888;
+  flex-shrink: 0;
+}
+
+.audio-file-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.audio-file-name {
+  font-size: 13px;
+  font-weight: bold;
+  color: #222;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.audio-file-size {
+  font-size: 11px;
+  color: #888;
+  margin-top: 2px;
+}
+
+.audio-remove-btn {
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  padding: 4px 10px;
+  border: 1px solid #ccc;
+  background: #fff;
+  cursor: pointer;
+  color: #888;
+  flex-shrink: 0;
+}
+
+.audio-remove-btn:hover {
+  background: #f5f5f5;
+  color: #333;
+}
+
+.seg.expandable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.seg-chevron {
+  margin-left: auto;
+  font-size: 10px;
+  color: #aaa;
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.seg.open .seg-chevron {
+  transform: rotate(180deg);
+}
+
+.seg-details {
+  display: none;
+  margin-top: 10px;
+  border-top: 1px solid #eee;
+  padding-top: 10px;
+}
+
+.seg.open .seg-details {
+  display: block;
+}
+
+.seg-details-lines {
+  margin-bottom: 10px;
+}
+
+.seg-detail-line {
+  font-size: 12px;
+  color: #444;
+  padding: 2px 0;
+}
+
+.seg-duration-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.seg-duration-label {
+  font-size: 12px;
+  color: #555;
+  white-space: nowrap;
+}
+
+.seg-duration-select {
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  padding: 3px 6px;
+  border: 1px solid #aaa;
+  background: #fff;
+  cursor: pointer;
+  color: #222;
+}

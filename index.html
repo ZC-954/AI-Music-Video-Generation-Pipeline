@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Music Video Generator</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<h1>AI Music Video Generator</h1>
+
+<!-- Tab bar  -->
+<div class="tabs">
+  <button class="tab-btn active" id="tab-btn-0" onclick="switchTab(0)">1. Lyrics &amp; Themes</button>
+  <button class="tab-btn" id="tab-btn-1" onclick="switchTab(1)" disabled>2. Prompt Generation</button>
+  <button class="tab-btn" id="tab-btn-2" onclick="switchTab(2)" disabled>3. Video Generation</button>
+  <button class="tab-btn" id="tab-btn-3" onclick="switchTab(3)" disabled>4. Audio</button>
+</div>
+
+<!-- Tab 1 Lyrics input + theme segmentation -->
+<div class="tab-panel active" id="tab-panel-0">
+
+  <textarea id="lyrics-input" placeholder="Paste lyrics here…"></textarea>
+
+  <div class="row song-length-row">
+    <label class="row-label">Song length:</label>
+    <div class="song-length-inputs">
+      <input type="number" id="song-minutes" min="0" placeholder="0" class="time-input">
+      <span class="time-unit">min</span>
+      <input type="number" id="song-seconds" min="0" max="59" placeholder="0" class="time-input">
+      <span class="time-unit">sec</span>
+    </div>
+    <label style="display:flex;align-items:center;gap:5px;font-size:13px;margin-left:8px;cursor:pointer;">
+      <input type="checkbox" id="timestamps-checkbox">
+      Timestamps
+    </label>
+  </div>
+
+  <div class="row">
+    <label id="threshold-label" style="margin:0;font-size:13px;">Threshold:</label>
+    <input type="range" id="threshold" min="0.01" max="0.5" step="0.01" value="0.15">
+    <span id="threshold-val">0.15</span>
+    <select id="algorithm-select" style="font-family:Arial,sans-serif;font-size:13px;padding:4px 6px;border:1px solid #aaa;background:#fff;cursor:pointer;">
+      <option value="tf-idf" selected>tf-idf</option>
+      <option value="semantic-change">semantic change</option>
+      <option value="llm-based">LLM based</option>
+    </select>
+    <span id="llm-load-status" style="font-size:12px;color:#888;"></span>
+    <button onclick="runSegment()" id="segment-btn">Segment</button>
+    <button onclick="loadDemo()">Load demo</button>
+    <button onclick="clearAll()">Clear</button>
+  </div>
+
+  <div id="status-msg"></div>
+  <div id="segments-output"></div>
+
+  <div class="row" style="margin-top:16px;">
+    <input type="file" id="audio-file-input" accept="audio/*" style="display:none;">
+    <button onclick="document.getElementById('audio-file-input').click()">Upload audio</button>
+    <span id="audio-filename-display" style="font-size:12px;color:#555;"></span>
+    <button id="audio-remove-btn" onclick="removeAudio()" style="display:none;padding:4px 8px;font-size:12px;">✕</button>
+  </div>
+
+  <div class="tab-nav" style="justify-content:space-between;align-items:center;">
+    <span id="pipeline-status" style="font-size:12px;color:#555;"></span>
+    <div style="display:flex;gap:10px;">
+      <button id="run-pipeline-btn" onclick="runFullPipeline()" disabled>Run full pipeline</button>
+      <button id="next-to-tab1" onclick="switchTab(1)" disabled>Next: Prompt Generation</button>
+    </div>
+  </div>
+</div>
+
+<!-- Tab 2 Gemma model + prompt generation -->
+<div class="tab-panel" id="tab-panel-1">
+
+  <div class="model-row">
+    <span id="model-status">Model not loaded</span>
+    <button id="load-model-btn" onclick="loadModel()">Load Gemma</button>
+  </div>
+
+  <div class="model-row" style="margin-top:6px;align-items:flex-start;">
+    <label style="font-size:13px;white-space:nowrap;padding-top:5px;">Style hint:</label>
+    <textarea id="style-hint"
+      style="flex:1;font-family:Arial,sans-serif;font-size:13px;padding:6px 8px;border:1px solid #aaa;min-width:0;resize:vertical;height:68px;box-sizing:border-box;"></textarea>
+    <button id="prompt-btn" onclick="generatePrompts()" disabled style="align-self:flex-end;">Generate prompts</button>
+  </div>
+
+  <div id="prompts-output"></div>
+
+  <div class="tab-nav">
+    <button onclick="clearPrompts()">Clear prompts</button>
+    <button onclick="switchTab(0)">Back</button>
+    <button id="next-to-tab2" onclick="switchTab(2)" disabled>Next: Video Generation</button>
+  </div>
+</div>
+
+<!-- Tab 3 WAN video generation -->
+<div class="tab-panel" id="tab-panel-2">
+
+  <div class="model-row">
+    <span id="wan-status">WAN model not loaded</span>
+    <button id="load-wan-btn" onclick="loadWan()">Load WAN</button>
+    <button id="gen-video-btn" onclick="generateVideos()" disabled>Generate videos</button>
+  </div>
+
+  <div id="wan-progress-area" style="margin-bottom:14px;"></div>
+  <div id="wan-load-msg" style="font-size:12px;color:#555;margin-bottom:8px;"></div>
+
+  <div id="videos-output"></div>
+
+  <div class="tab-nav">
+    <button onclick="switchTab(1)">Back</button>
+    <button id="next-to-tab3" onclick="switchTab(3)" disabled>Next: Audio</button>
+  </div>
+</div>
+
+<!-- Tab 4 Audio -->
+<div class="tab-panel" id="tab-panel-3">
+
+  <p style="font-size:13px;color:#555;margin-top:0;margin-bottom:18px;">
+    Clips are ready. Combine them into a single video then add audio.
+  </p>
+
+  <div class="row" style="margin-bottom:16px;">
+    <button id="combine-clips-btn" onclick="combineClips()" disabled>Combine clips</button>
+    <label class="checkbox-label">
+      <input type="checkbox" id="optical-flow-checkbox">
+      Optical flow adjustment
+    </label>
+    <span id="combine-clips-status" style="font-size:12px;color:#555;"></span>
+  </div>
+
+  <div id="combine-clips-result"></div>
+
+  <div class="row" style="margin-top:16px;">
+    <button id="combine-btn" onclick="combineAudio()" disabled>Combine audio with video</button>
+    <span id="combine-status" style="font-size:12px;color:#555;"></span>
+  </div>
+
+  <div id="combined-audio-result"></div>
+
+  <div class="tab-nav">
+    <button onclick="switchTab(2)">Back</button>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:5000';
+let segments = [];
+let modelPollTimer = null;
+let uniquePrompts = [];
+let clipIndexMap = [];  
+let combinedVideoFilename = null;
+
+// Tab switching 
+function switchTab(idx) {
+  document.querySelectorAll('.tab-panel').forEach((p, i) => {
+    p.classList.toggle('active', i === idx);
+  });
+  document.querySelectorAll('.tab-btn').forEach((b, i) => {
+    b.classList.toggle('active', i === idx);
+  });
+}
+
+// Unlock tab
+function unlockTab(idx) {
+  document.getElementById(`tab-btn-${idx}`).disabled = false;
+}
+
+// Clip scheduler
+// Used for getting an array of sub-clip durations for multi-clip generation
+// e.g. computeClipSchedule(23) → [5,5,5,5,3]
+function computeClipSchedule(durationSeconds) {
+  const MAX = 5;
+  const MIN = 3;
+  const dur = Math.round(durationSeconds);
+  const fullClips = Math.floor(dur / MAX);
+  const remainder = dur % MAX;
+  const schedule = Array(fullClips).fill(MAX);
+  if (remainder === 0) {
+  } else if (remainder >= MIN) {
+    schedule.push(remainder);          // valid standalone clip
+  } else {
+    // remainder is 1 or 2 = too short to stand alone and would push last clip over WAN's 5s limit if absorbed
+    // So give some seconds from last valid clip to this one
+    if (schedule.length > 0) {
+      schedule[schedule.length - 1] -= (MIN - remainder);
+      schedule.push(MIN);                                   
+    } else {
+      schedule.push(dur);  // dur is 1 or 2 so clip-extension handles these
+    }
+  }
+  return schedule;
+}
+
+// Called when the user changes the extension method on segment drop down
+function onClipModeChange(event, segmentId) {
+  event.stopPropagation();
+  const mode = event.target.value;
+  const seg = segments.find(s => s.segment_id === segmentId);
+  if (seg) seg.clipMode = mode;
+}
+
+document.getElementById('threshold').addEventListener('input', e => {
+  document.getElementById('threshold-val').textContent = parseFloat(e.target.value).toFixed(2);
+});
+
+// Change the threshold/sensitivity slider when the algorithm changes
+function updateSliderForAlgorithm(algorithm) {
+  const slider  = document.getElementById('threshold');
+  const label   = document.getElementById('threshold-label');
+  const valSpan = document.getElementById('threshold-val');
+  if (algorithm === 'semantic-change') {
+    label.textContent = 'Sensitivity:';
+    slider.min   = '0.1';
+    slider.max   = '2.0';
+    slider.step  = '0.1';
+    slider.value = '1.0';
+    valSpan.textContent = '1.0';
+  } else {
+    label.textContent = 'Threshold:';
+    slider.min   = '0.01';
+    slider.max   = '0.5';
+    slider.step  = '0.01';
+    slider.value = '0.15';
+    valSpan.textContent = '0.15';
+  }
+}
+
+// Auto-load Gemma when llm-based is selected
+document.getElementById('algorithm-select').addEventListener('change', async e => {
+  updateSliderForAlgorithm(e.target.value);
+  if (e.target.value !== 'llm-based') {
+    document.getElementById('llm-load-status').textContent = '';
+    return;
+  }
+  const llmStatus = document.getElementById('llm-load-status');
+
+  // Check if already loaded or loading
+  try {
+    const resp = await fetch(`${API}/model/status`);
+    const ms = await resp.json();
+    if (ms.status === 'ready') {
+      llmStatus.textContent = 'Model ready';
+      return;
+    }
+    if (ms.status === 'loading') {
+      llmStatus.textContent = 'Model loading…';
+      startModelPoll();
+      return;
+    }
+  } catch {
+    llmStatus.textContent = 'Server not reachable';
+    return;
+  }
+
+  llmStatus.textContent = 'Loading model…';
+  document.getElementById('model-status').textContent = 'Loading…';
+  document.getElementById('load-model-btn').disabled = true;
+
+  await fetch(`${API}/model/load`, { method: 'POST' });
+
+  const evtSource = new EventSource(`${API}/model/progress`);
+  evtSource.onmessage = (e) => {
+    const data = JSON.parse(e.data);
+    if (data.type === 'model_ready') {
+      llmStatus.textContent = 'Model ready';
+      evtSource.close();
+    }
+    if (data.type === 'model_error') {
+      llmStatus.textContent = 'Model load failed';
+      evtSource.close();
+    }
+  };
+  evtSource.onerror = () => {
+    evtSource.close();
+  };
+
+  startModelPoll();
+});
+
+// Segmentation 
+async function runSegment() {
+  const lyrics = document.getElementById('lyrics-input').value.trim();
+  if (!lyrics) {
+    setStatus('Paste lyrics.');
+    return;
+  }
+  const btn = document.getElementById('segment-btn');
+  btn.disabled = true;
+  setStatus('Segmenting…');
+  try {
+    const mins = parseInt(document.getElementById('song-minutes').value) || 0;
+    const secs = parseInt(document.getElementById('song-seconds').value) || 0;
+    const totalSeconds = mins * 60 + secs;
+    if (totalSeconds <= 0) {
+      setStatus('Enter the song length before segmenting.');
+      btn.disabled = false;
+      return;
+    }
+
+    const timestampsMode = document.getElementById('timestamps-checkbox').checked;
+    const algorithm = document.getElementById('algorithm-select').value;
+
+    // LLM-based requires the Gemma model to be loaded
+    if (algorithm === 'llm-based') {
+      const sr = await fetch(`${API}/model/status`);
+      const sd = await sr.json();
+      if (sd.status !== 'ready') {
+        setStatus('LLM-based segmentation requires the Gemma model to be loaded first.', true);
+        btn.disabled = false;
+        return;
+      }
+    }
+
+    // Semantic-change - first run is slower due to model needing to load
+    if (algorithm === 'semantic-change') {
+      setStatus('Segmenting… (first run may take longer to load the embedding model)');
+    }
+
+    const sliderValue = parseFloat(document.getElementById('threshold').value);
+    const isSemanticChange = algorithm === 'semantic-change';
+    let thresholdValue;
+    if (isSemanticChange) {
+      thresholdValue = 0.15;
+    } else {
+      thresholdValue = sliderValue;
+    }
+    let sensitivityValue;
+    if (isSemanticChange) {
+      sensitivityValue = sliderValue;
+    } else {
+      sensitivityValue = 1.0;
+    }
+    const body = {
+      lyrics,
+      threshold: thresholdValue,
+      song_duration_seconds: totalSeconds,
+      timestamps: timestampsMode,
+      algorithm,
+      
+      // Semantic-change params (ignored by other algorithms on the backend)
+      sensitivity: sensitivityValue,
+    };
+
+    const resp = await fetch(`${API}/segment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const responseData = await resp.json();
+    if (!resp.ok) {
+      setStatus(responseData.error || 'Segmentation failed.', true);
+      btn.disabled = false;
+      return;
+    }
+    // Add clip mode to segment to say if multi-clip generation needs to be done
+    segments = responseData.map(s => ({ ...s, clipMode: 'clip-extension' }));
+    setStatus(`Found ${segments.length} segment(s).`);
+    renderSegments(segments);
+    document.getElementById('prompts-output').innerHTML = '';
+
+    // Segmentation complete
+    // Enable run full pipeline button
+    document.getElementById('run-pipeline-btn').disabled = false;
+    document.getElementById('pipeline-status').textContent = '';
+
+    // Unlock tab 2 and the next button
+    unlockTab(1);
+    document.getElementById('next-to-tab1').disabled = false;
+
+    // Re-enable prompt btn if model already ready
+    const sr = await fetch(`${API}/model/status`);
+    const sd = await sr.json();
+    if (sd.status === 'ready') document.getElementById('prompt-btn').disabled = false;
+  } catch (e) {
+    setStatus('Error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Model loading + SSE progress 
+async function loadModel() {
+  document.getElementById('load-model-btn').disabled = true;
+  document.getElementById('model-status').textContent = 'Loading…';
+
+  await fetch(`${API}/model/load`, { method: 'POST' });
+
+  const evtSource = new EventSource(`${API}/model/progress`);
+  evtSource.onmessage = (e) => {
+    const data = JSON.parse(e.data);
+    if (data.type === 'model_ready' || data.type === 'model_error') {
+      evtSource.close();
+    }
+  };
+  evtSource.onerror = () => evtSource.close();
+
+  startModelPoll();
+}
+
+// Start polling
+function startModelPoll() {
+  if (modelPollTimer) return;
+  modelPollTimer = setInterval(pollModel, 2500);
+  pollModel();
+}
+
+// Get current model status and update messages accordingly
+async function pollModel() {
+  try {
+    const resp = await fetch(`${API}/model/status`);
+    const ms = await resp.json();
+    const el = document.getElementById('model-status');
+    const llmStatus = document.getElementById('llm-load-status');
+    const isLlmSelected = document.getElementById('algorithm-select').value === 'llm-based';
+    if (ms.status === 'loading') {
+      el.textContent = 'Loading model…';
+      if (isLlmSelected) llmStatus.textContent = 'Model loading…';
+    }
+    if (ms.status === 'ready') {
+      el.textContent = 'Ready';
+      clearInterval(modelPollTimer);
+      modelPollTimer = null;
+      document.getElementById('load-model-btn').style.display = 'none';
+      if (segments.length) document.getElementById('prompt-btn').disabled = false;
+      if (isLlmSelected) llmStatus.textContent = 'Model ready';
+    }
+    if (ms.status === 'error') {
+      el.textContent = 'Error: ' + (ms.message || 'failed to load');
+      clearInterval(modelPollTimer);
+      modelPollTimer = null;
+      document.getElementById('load-model-btn').disabled = false;
+      if (isLlmSelected) llmStatus.textContent = 'Model load failed';
+    }
+  } catch {}
+}
+
+// Prompt generation 
+async function generatePrompts() {
+  const btn = document.getElementById('prompt-btn');
+  btn.disabled = true;
+  btn.textContent = 'Generating…';
+  const userStyleHint = document.getElementById('style-hint').value.trim();
+  try {
+    // Parse hint into context and style
+    let parsedHint = { context_hint: '', style_hint: '' };
+    if (userStyleHint) {
+      try {
+        const ph = await fetch(`${API}/parse_hint`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_style_hint: userStyleHint })
+        });
+        if (ph.ok) parsedHint = await ph.json();
+      } catch (temp){}
+    }
+
+    // Next few lines help if user re-prompts or changes the hint input
+
+    // Snapshot clipMode by segment_id BEFORE the async request so user's dropdown selections are never lost 
+    // when segments is rebuilt
+    const clipModeSnapshot = {};
+    for (const s of segments) {
+      if (s.clipMode !== null && s.clipMode !== undefined) {
+        clipModeSnapshot[s.segment_id] = s.clipMode;
+      } else {
+        clipModeSnapshot[s.segment_id] = 'clip-extension';
+      }
+    }
+
+    // Build clean copy of segments to send to server in case of re-prompt
+    // Previously generated fields like video_prompt are stripped so re-generating doesn't send stale data
+    const cleanSegments = segments.map(s => {
+      const mode = clipModeSnapshot[s.segment_id];
+      let clipCount;
+      if (mode === 'multi-clip' && (s.duration_seconds || 0) > 5) {
+        clipCount = computeClipSchedule(s.duration_seconds).length;
+      } else {
+        clipCount = 1;
+      }
+      return {
+        segment_id: s.segment_id, lines: s.lines,
+        similarity_to_prev: s.similarity_to_prev,
+        duration_seconds: s.duration_seconds, clip_count: clipCount,
+      };
+    });
+    // Clear prompt cards from previous runs if any
+    document.getElementById('prompts-output').innerHTML = '';
+    const resp = await fetch(`${API}/generate_prompts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ segments: cleanSegments, user_style_hint: userStyleHint })
+    });
+    if (!resp.ok) throw new Error(await resp.text());
+    const result = await resp.json();
+    
+    // Rebuild segments
+    segments = result.segments.map(s => {
+      let clipMode;
+      if (clipModeSnapshot[s.segment_id] !== null && clipModeSnapshot[s.segment_id] !== undefined) {
+        clipMode = clipModeSnapshot[s.segment_id];
+      } else {
+        clipMode = 'clip-extension';
+      }
+      return {
+      ...s,
+        clipMode: clipMode,
+        context_hint: parsedHint.context_hint || '',
+        style_hint: parsedHint.style_hint   || '',
+      };
+    });
+    uniquePrompts = result.unique_prompts || [];
+    clipIndexMap  = result.clip_index_map  || [];
+    renderPrompts(segments);
+
+    // Unlock tab 3 and the next button
+    unlockTab(2);
+    document.getElementById('next-to-tab2').disabled = false;
+
+    // Enable video generation if WAN is already ready
+    const ws = await fetch(`${API}/wan/status`);
+    const wd = await ws.json();
+    if (wd.status === 'ready' && uniquePrompts.length) {
+      document.getElementById('gen-video-btn').disabled = false;
+    }
+  } catch (e) {
+    setStatus('Error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Generate prompts';
+  }
+}
+
+// Render segment cards in tab 1
+// Each card can be dropped down to show lyrics
+// If segment is longer than 5 seconds then clip extension options are also shown
+function renderSegments(segs) {
+  const out = document.getElementById('segments-output');
+  if (!segs.length) {
+    out.innerHTML = '<p style="font-size:13px;color:#888">No segments found. Try lowering the threshold.</p>';
+    return;
+  }
+  const segCards = [];
+  for (const s of segs) {
+    let sim;
+    if (s.similarity_to_prev != null) {
+      sim = ` · sim: ${s.similarity_to_prev.toFixed(3)}`;
+    } else {
+      sim = '';
+    }
+    const dur = s.duration_seconds;
+    const isLong = dur != null && dur > 5;
+
+    const fullLines_parts = [];
+    for (const l of (s.lines || [])) {
+      fullLines_parts.push(`<div class="seg-detail-line">${l}</div>`);
+    }
+    const fullLines = fullLines_parts.join('');
+
+    let durationRow;
+    if (isLong) {
+      durationRow = `
+            <div class="seg-duration-row">
+              <span class="seg-duration-label">Match duration via:</span>
+              <select class="seg-duration-select"
+                      onchange="onClipModeChange(event, ${s.segment_id})"
+                      onclick="event.stopPropagation()">
+                <option value="clip-extension">Clip extension</option>
+                <option value="multi-clip">Multi-clip generation</option>
+              </select>
+            </div>`;
+    } else {
+      durationRow = '';
+    }
+
+    let simHtml;
+    if (sim) {
+      simHtml = `<span>${sim.trim()}</span>`;
+    } else {
+      simHtml = '';
+    }
+    let durHtml;
+    if (dur != null) {
+      durHtml = `<div class="seg-duration">${dur.toFixed(1)}s</div>`;
+    } else {
+      durHtml = '';
+    }
+    segCards.push(`
+      <div class="seg expandable" data-segment-id="${s.segment_id}" onclick="toggleSegCard(this)">
+        <div class="seg-header">
+          ${simHtml}
+          <span class="seg-chevron">&#9660;</span>
+        </div>
+        <div class="seg-theme">Segment ${s.segment_id}</div>
+        ${durHtml}
+        <div class="seg-details">
+          <div class="seg-details-lines">${fullLines}</div>
+          ${durationRow}
+        </div>
+      </div>`);
+  }
+  out.innerHTML = segCards.join('');
+}
+
+// Toggle segment card dropdown
+function toggleSegCard(card) {
+  card.classList.toggle('open');
+}
+
+// Render prompt cards in tab 2
+// Each card can be dropped down to show any hints, as well as a textbox to allow the user to edit the prompt
+// Mult-clip sub-prompts each get their own card 
+function renderPrompts(segs) {
+  const out = document.getElementById('prompts-output');
+  const withPrompts = segs.filter(s => s.video_prompt);
+  if (!withPrompts.length) {
+    out.innerHTML = '<p style="font-size:13px;color:#888">No prompts generated.</p>';
+    return;
+  }
+  const promptCards = [];
+  for (const s of withPrompts) {
+    let hintBadge;
+    if (s.context_hint_applied) {
+      hintBadge = '<span style="font-size:10px;background:#fff;border:1px solid #ccc;padding:1px 6px;">Contextual style hint applied</span>';
+    } else {
+      hintBadge = '';
+    }
+    const contextVal = s.context_hint || '—';
+    const styleVal = s.style_hint || '—';
+    let contextEmpty;
+    if (!s.context_hint) {
+      contextEmpty = ' empty';
+    } else {
+      contextEmpty = '';
+    }
+    let styleEmpty;
+    if (!s.style_hint) {
+      styleEmpty = ' empty';
+    } else {
+      styleEmpty = '';
+    }
+
+    // Multi-clip segment render one card per sub-prompt
+    let subPrompts;
+    if (s.video_prompts && s.video_prompts.length > 1) {
+      subPrompts = s.video_prompts;
+    } else {
+      subPrompts = [s.video_prompt];
+    }
+    const isMulti = subPrompts.length > 1;
+
+    for (let clipIdx = 0; clipIdx < subPrompts.length; clipIdx++) {
+      const prompt = subPrompts[clipIdx];
+      let clipLabel;
+      if (isMulti) {
+        clipLabel = ` — Clip ${clipIdx + 1} of ${subPrompts.length}`;
+      } else {
+        clipLabel = '';
+      }
+      let hintBadgeHtml;
+      if (clipIdx === 0) {
+        hintBadgeHtml = hintBadge;
+      } else {
+        hintBadgeHtml = '';
+      }
+      let hintDetailsHtml;
+      if (clipIdx === 0) {
+        hintDetailsHtml = `
+          <div class="detail-field">
+            <div class="detail-field-label">Contextual Hint</div>
+            <div class="detail-field-value${contextEmpty}">${contextVal}</div>
+          </div>
+          <div class="detail-field">
+            <div class="detail-field-label">Stylistic Hint</div>
+            <div class="detail-field-value${styleEmpty}">${styleVal}</div>
+          </div>`;
+      } else {
+        hintDetailsHtml = '';
+      }
+      promptCards.push(`
+    <div class="prompt-card" data-segment-id="${s.segment_id}" data-clip-idx="${clipIdx}" onclick="togglePromptCard(this)">
+      <div class="prompt-card-header">
+        <span>Segment ${s.segment_id}${clipLabel}</span>
+        ${hintBadgeHtml}
+        <span class="prompt-card-chevron">▼</span>
+      </div>
+      <div class="prompt-card-text">${prompt}</div>
+      <div class="prompt-card-details">
+        <div class="detail-row">
+          ${hintDetailsHtml}
+          <div class="detail-field">
+            <div class="detail-field-label">Generated Prompt</div>
+            <textarea class="prompt-edit-area" onclick="event.stopPropagation()">${prompt}</textarea>
+            <div>
+              <button class="prompt-apply-btn" onclick="event.stopPropagation(); applyPromptEdit(this)">Apply</button>
+              <span class="prompt-apply-success">Applied</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`);
+    }
+  }
+  out.innerHTML = promptCards.join('');
+}
+
+// Toggle prompt card dropdown
+function togglePromptCard(card) {
+  card.classList.toggle('open');
+}
+
+// Apply any user changes to prompt
+function applyPromptEdit(btn) {
+  const card = btn.closest('.prompt-card');
+  const textarea = card.querySelector('.prompt-edit-area');
+  const newPrompt = textarea.value.trim();
+  if (!newPrompt) return;
+
+  card.querySelector('.prompt-card-text').textContent = newPrompt;
+
+  const segId  = parseInt(card.dataset.segmentId, 10);
+  const clipIdx = parseInt(card.dataset.clipIdx, 10);
+  const seg = segments.find(s => s.segment_id === segId);
+  if (seg) {
+    if (seg.video_prompts && seg.video_prompts.length > 1) {
+      // Multi-clip - update the specific sub-prompt in the list
+      seg.video_prompts[clipIdx] = newPrompt;
+      if (clipIdx === 0) seg.video_prompt = newPrompt;
+    } else {
+      seg.video_prompt = newPrompt;
+    }
+  }
+
+  // Applied confirmation
+  const notice = btn.nextElementSibling;
+  notice.classList.add('show');
+  setTimeout(() => notice.classList.remove('show'), 1800);
+}
+
+// Clear and reset prompt generation tab
+function clearPrompts() {
+  document.getElementById('style-hint').value = '';
+  document.getElementById('prompts-output').innerHTML = '';
+  document.getElementById('next-to-tab2').disabled = true;
+  document.getElementById('tab-btn-2').disabled = true;
+  const cleanedSegments = [];
+  for (const s of segments) {
+    const { video_prompt, hint_applied, context_hint_applied, ...rest } = s;
+    cleanedSegments.push(rest);
+  }
+  segments = cleanedSegments;
+  uniquePrompts = [];
+  clipIndexMap = [];
+  setStatus('');
+}
+
+// Status message updater
+function setStatus(msg, isError = false) {
+  const el = document.getElementById('status-msg');
+  el.textContent = msg;
+  if (isError) {
+    el.style.color = '#c00';
+  } else {
+    el.style.color = '#555';
+  }
+  el.style.whiteSpace = 'pre-wrap';
+}
+
+// Clear tab 1
+function clearAll() {
+  document.getElementById('lyrics-input').value = '';
+  segments = [];
+  uniquePrompts = [];
+  clipIndexMap = [];
+  document.getElementById('segments-output').innerHTML = '';
+  document.getElementById('prompts-output').innerHTML = '';
+  document.getElementById('run-pipeline-btn').disabled = true;
+  document.getElementById('pipeline-status').textContent = '';
+  document.getElementById('prompt-btn').disabled = true;
+  document.getElementById('next-to-tab1').disabled = true;
+  // Re-lock tabs 2 & 3
+  document.getElementById('tab-btn-1').disabled = true;
+  document.getElementById('tab-btn-2').disabled = true;
+  document.getElementById('next-to-tab2').disabled = true;
+  switchTab(0);
+  setStatus('');
+}
+
+// Fill lyric input with demo lyrics
+function loadDemo() {
+  document.getElementById('lyrics-input').value = `Old MacDonald had a farm, E-I-E-I-O,
+And on that farm he had a cow, E-I-E-I-O,
+With a moo moo here and a moo moo there,
+Here a moo, there a moo, everywhere a moo moo,
+Old MacDonald had a farm, E-I-E-I-O.
+
+Old MacDonald had a farm, E-I-E-I-O,
+And on that farm he had a pig, E-I-E-I-O,
+With an oink oink here and an oink oink there,
+Here an oink, there an oink, everywhere an oink oink,
+Old MacDonald had a farm, E-I-E-I-O.
+
+Old MacDonald had a farm, E-I-E-I-O,
+And on that farm he had a chicken, E-I-E-I-O,
+With a cluck cluck here and a cluck cluck there,
+Here a cluck, there a cluck, everywhere a cluck cluck,
+Old MacDonald had a farm, E-I-E-I-O.`;
+}
+
+// WAN model loading 
+let wanPollTimer = null;
+
+// Load Wan model functions like previous Gemma functions
+async function loadWan() {
+  document.getElementById('load-wan-btn').disabled = true;
+  document.getElementById('wan-status').textContent = 'Loading…';
+  document.getElementById('wan-load-msg').textContent = '';
+
+  await fetch(`${API}/wan/load`, { method: 'POST' });
+
+  const evtSource = new EventSource(`${API}/wan/progress`);
+  evtSource.onmessage = (e) => {
+    const data = JSON.parse(e.data);
+    if (data.type === 'status') {
+      document.getElementById('wan-load-msg').textContent = data.message;
+    } else if (data.type === 'wan_ready' || data.type === 'wan_error') {
+      evtSource.close();
+    }
+  };
+  evtSource.onerror = () => evtSource.close();
+  startWanPoll();
+}
+
+function startWanPoll() {
+  if (wanPollTimer) return;
+  wanPollTimer = setInterval(pollWan, 3000);
+  pollWan();
+}
+
+async function pollWan() {
+  try {
+    const resp = await fetch(`${API}/wan/status`);
+    const ms = await resp.json();
+    const el = document.getElementById('wan-status');
+    if (ms.status === 'loading') { el.textContent = 'Loading WAN model…'; }
+    if (ms.status === 'ready') {
+      el.textContent = 'WAN ready';
+      document.getElementById('wan-load-msg').textContent = '';
+      clearInterval(wanPollTimer);
+      wanPollTimer = null;
+      document.getElementById('load-wan-btn').style.display = 'none';
+      if (uniquePrompts.length) document.getElementById('gen-video-btn').disabled = false;
+    }
+    if (ms.status === 'error') {
+      el.textContent = 'Error: ' + (ms.message || 'failed to load');
+      clearInterval(wanPollTimer);
+      wanPollTimer = null;
+      document.getElementById('load-wan-btn').disabled = false;
+    }
+  } catch {}
+}
+
+// Video generation
+async function generateVideos() {
+  if (!uniquePrompts.length) return;
+  const btn = document.getElementById('gen-video-btn');
+  btn.disabled = true;
+  btn.textContent = 'Generating…';
+
+  const out = document.getElementById('videos-output');
+  out.innerHTML = '';
+
+  const expandedPrompts = [];  // Unique list of prompts
+  const expandedClipMap = [];  // Map clip position in song to unique prompt
+  const expandedDurations = [];  // Durations for each clip
+  const expandedClipDurs = [];  // Duration for unique prompts (used for Wan model num frames)
+
+  for (const seg of segments.filter(s => s.video_prompt)) {
+    if (seg.clipMode === 'multi-clip' && (seg.duration_seconds || 0) > 5) {
+      const schedule = computeClipSchedule(seg.duration_seconds);
+      let subPrompts;
+      if (seg.video_prompts && seg.video_prompts.length === schedule.length) {
+        subPrompts = seg.video_prompts;
+      } else {
+        subPrompts = schedule.map(() => seg.video_prompt);
+      }
+
+      for (let i = 0; i < schedule.length; i++) {
+        const clipDur = schedule[i];
+        const vp = subPrompts[i];
+        const existing = expandedPrompts.indexOf(vp);
+        if (existing === -1) {
+          // New unique prompt add an entry
+          expandedPrompts.push(vp);
+          expandedClipDurs.push(clipDur);
+          expandedClipMap.push(expandedPrompts.length - 1);
+        } else {
+          // Reuse the existing clip if duplicate
+          expandedClipMap.push(existing);
+        }
+        expandedDurations.push(clipDur);   // Slot duration always recorded for combine
+      }
+    } else {
+      const vp = seg.video_prompt;
+      const existing = expandedPrompts.indexOf(vp);
+      if (existing === -1) {
+        expandedPrompts.push(vp);
+        expandedClipDurs.push(Math.min(seg.duration_seconds || 5, 5));
+        expandedClipMap.push(expandedPrompts.length - 1);
+      } else {
+        expandedClipMap.push(existing);
+      }
+      if (seg.duration_seconds !== null && seg.duration_seconds !== undefined) {
+        expandedDurations.push(seg.duration_seconds);
+      } else {
+        expandedDurations.push(null);
+      }
+    }
+  }
+
+  // Render placeholder cards for each clip at once instead of appearing one by one
+  for (let idx = 0; idx < expandedPrompts.length; idx++) {
+    const prompt = expandedPrompts[idx];
+    const card = document.createElement('div');
+    card.className = 'video-card';
+    card.id = `vcard-${idx}`;
+    card.innerHTML = `
+      <div class="video-card-header">Clip ${idx + 1} of ${expandedPrompts.length}</div>
+      <div class="video-card-prompt">${prompt}</div>
+      <div class="video-gen-status" id="vstatus-${idx}">Queued…</div>`;
+    out.appendChild(card);
+  }
+
+  const resp = await fetch(`${API}/generate_videos`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      prompts: expandedPrompts,
+      clip_index_map: expandedClipMap,
+      segment_durations: expandedDurations,
+      clip_durations: expandedClipDurs,
+    }),
+  });
+
+  // Read the SSE stream manually
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const lines = buf.split('\n');
+    buf = lines.pop();
+    for (const line of lines) {
+      if (!line.startsWith('data: ')) continue;
+      let data;
+      try { data = JSON.parse(line.slice(6)); } catch { continue; }
+
+      // Update video card generation status
+      if (data.type === 'start') {
+        const el = document.getElementById(`vstatus-${data.index}`);
+        if (el) el.textContent = `Generating… (${data.index + 1} / ${data.total})`;
+
+      } else if (data.type === 'done') {
+        const card = document.getElementById(`vcard-${data.index}`);
+        if (card) {
+          const statusEl = card.querySelector('.video-gen-status');
+          if (statusEl) statusEl.remove();
+          const vid = document.createElement('video');
+          vid.controls = true;
+          vid.src = `${API}/static/videos/${data.filename}`;
+          card.appendChild(vid);
+        }
+
+      } else if (data.type === 'error') {
+        const el = document.getElementById(`vstatus-${data.index}`);
+        if (el) el.textContent = `Error: ${data.message}`;
+
+      } else if (data.type === 'all_done') { // Unlock audio tab when finished
+        btn.disabled = false;
+        btn.textContent = 'Generate videos';
+        unlockTab(3);
+        document.getElementById('next-to-tab3').disabled = false;
+        document.getElementById('combine-clips-btn').disabled = false;
+      }
+    }
+  }
+}
+
+// Run full pipeline function
+async function runFullPipeline() {
+  const btn = document.getElementById('run-pipeline-btn');
+  const statusEl = document.getElementById('pipeline-status');
+  btn.disabled = true;
+
+  let totalSteps;
+  if (audioFile) {
+    totalSteps = 7;
+  } else {
+    totalSteps = 6;
+  }
+  function pipelineStep(msg) { statusEl.textContent = msg; }
+
+  try {
+    // Segment lyrics
+    const algorithm = document.getElementById('algorithm-select').value;
+    if (!segments.length && algorithm === 'llm-based') {
+      pipelineStep(`Step 1/${totalSteps} — Loading Gemma for LLM segmentation…`);
+      const ms0 = await fetch(`${API}/model/status`);
+      const md0 = await ms0.json();
+      if (md0.status !== 'ready') {
+        await fetch(`${API}/model/load`, { method: 'POST' });
+        await new Promise((resolve, reject) => {
+          const poll = setInterval(async () => {
+            try {
+              const resp = await fetch(`${API}/model/status`);
+              const ms = await resp.json();
+              if (ms.status === 'ready') {
+                clearInterval(poll);
+                resolve();
+              }
+              if (ms.status === 'error') {
+                clearInterval(poll);
+                reject(new Error(ms.message || 'Gemma load failed'));
+              }
+            } catch (e) { clearInterval(poll); reject(e); }
+          }, 2000);
+        });
+      }
+      document.getElementById('model-status').textContent = 'Ready';
+      document.getElementById('load-model-btn').style.display = 'none';
+    }
+
+    if (!segments.length) {
+      pipelineStep(`Step 1/${totalSteps} — Segmenting lyrics…`);
+      await runSegment();
+      if (!segments.length) throw new Error('Segmentation returned no segments.');
+    } else {
+      pipelineStep(`Step 1/${totalSteps} — Segments ready`);
+    }
+
+    // Load Gemma model 
+    pipelineStep(`Step 2/${totalSteps} — Loading Gemma model…`);
+    const ms = await fetch(`${API}/model/status`);
+    const md = await ms.json();
+    if (md.status !== 'ready') {
+      await fetch(`${API}/model/load`, { method: 'POST' });
+      await new Promise((resolve, reject) => {
+        const poll = setInterval(async () => {
+          try {
+            const resp = await fetch(`${API}/model/status`);
+            const ms = await resp.json();
+            if (ms.status === 'ready') {
+              clearInterval(poll);
+              resolve();
+            }
+            if (ms.status === 'error') {
+              clearInterval(poll);
+              reject(new Error(ms.message || 'Gemma load failed'));
+            }
+          } catch (e) { clearInterval(poll); reject(e); }
+        }, 2000);
+      });
+    }
+    document.getElementById('model-status').textContent = 'Ready';
+    document.getElementById('load-model-btn').style.display = 'none';
+    document.getElementById('prompt-btn').disabled = false;
+
+    // Generate prompts 
+    pipelineStep(`Step 3/${totalSteps} — Generating prompts…`);
+    await generatePrompts();
+    if (!uniquePrompts.length) throw new Error('No prompts were generated.');
+
+    // Load WAN model 
+    pipelineStep(`Step 4/${totalSteps} — Loading WAN video model…`);
+    const ws = await fetch(`${API}/wan/status`);
+    const wd = await ws.json();
+    if (wd.status !== 'ready') {
+      await fetch(`${API}/wan/load`, { method: 'POST' });
+      await new Promise((resolve, reject) => {
+        const poll = setInterval(async () => {
+          try {
+            const resp = await fetch(`${API}/wan/status`);
+            const ms = await resp.json();
+            if (ms.status === 'ready') {
+              clearInterval(poll);
+              resolve();
+            }
+            if (ms.status === 'error') {
+              clearInterval(poll);
+              reject(new Error(ms.message || 'WAN load failed'));
+            }
+          } catch (e) { clearInterval(poll); reject(e); }
+        }, 3000);
+      });
+    }
+    document.getElementById('wan-status').textContent = 'WAN ready';
+    document.getElementById('load-wan-btn').style.display = 'none';
+    document.getElementById('gen-video-btn').disabled = false;
+
+    // Generate videos 
+    pipelineStep(`Step 5/${totalSteps} — Generating videos…`);
+    switchTab(2);
+    await generateVideos();
+
+    // Combine clips 
+    pipelineStep(`Step 6/${totalSteps} — Combining clips…`);
+    switchTab(3);
+    await combineClips();
+    if (!combinedVideoFilename) throw new Error('Clip combination failed — no output filename returned.');
+
+    // Add audio (if a file was uploaded) 
+    if (audioFile) {
+      pipelineStep(`Step 7/${totalSteps} — Adding audio…`);
+      await combineAudio();
+    }
+
+    pipelineStep('Pipeline complete');
+  } catch (e) {
+    pipelineStep('Pipeline error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Combine clips (extension + optional optical flow + concat) 
+async function combineClips() {
+  const btn = document.getElementById('combine-clips-btn');
+  const statusEl = document.getElementById('combine-clips-status');
+  const resultEl = document.getElementById('combine-clips-result');
+  const useOpticalFlow = document.getElementById('optical-flow-checkbox').checked;
+
+  btn.disabled = true;
+  resultEl.innerHTML = '';
+  if (useOpticalFlow) {
+    statusEl.textContent = 'Extending clips, normalizing optical flow, concatenating…';
+  } else {
+    statusEl.textContent = 'Extending clips and concatenating…';
+  }
+
+  try {
+    const resp = await fetch(`${API}/combine`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ optical_flow: useOpticalFlow }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || 'Unknown error');
+
+    combinedVideoFilename = data.combined_filename;
+    statusEl.textContent = 'Done!';
+
+    // Show the combined video
+    const card = document.createElement('div');
+    card.className = 'combined-video-card';
+    card.innerHTML = `<div class="combined-video-card-header">Combined video</div>`;
+    const vid = document.createElement('video');
+    vid.controls = true;
+    vid.src = `${API}/static/videos/${combinedVideoFilename}`;
+    card.appendChild(vid);
+    resultEl.appendChild(card);
+
+    // Enable audio combine button if a file is already selected
+    if (audioFile) document.getElementById('combine-btn').disabled = false;
+  } catch (e) {
+    statusEl.textContent = 'Error: ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Audio upload 
+let audioFile = null;
+
+(function initAudio() {
+  const input = document.getElementById('audio-file-input');
+  input.addEventListener('change', () => {
+    if (input.files[0]) setAudioFile(input.files[0]);
+  });
+})();
+
+// Store uploaded audio file
+function setAudioFile(file) {
+  audioFile = file;
+  document.getElementById('audio-filename-display').textContent = file.name;
+  document.getElementById('audio-remove-btn').style.display = '';
+  // Only enable audio combine if we already have a combined video
+  if (combinedVideoFilename) {
+    document.getElementById('combine-btn').disabled = false;
+  }
+}
+
+// Clear audio file
+function removeAudio() {
+  audioFile = null;
+  document.getElementById('audio-file-input').value = '';
+  document.getElementById('audio-filename-display').textContent = '';
+  document.getElementById('audio-remove-btn').style.display = 'none';
+  document.getElementById('combine-btn').disabled = true;
+  document.getElementById('combine-status').textContent = '';
+  document.getElementById('combined-audio-result').innerHTML = '';
+}
+
+// Combine video and audio file
+async function combineAudio() {
+  if (!audioFile || !combinedVideoFilename) return;
+
+  const btn = document.getElementById('combine-btn');
+  const statusEl = document.getElementById('combine-status');
+  const resultEl = document.getElementById('combined-audio-result');
+
+  btn.disabled = true;
+  statusEl.textContent = 'Combining…';
+  resultEl.innerHTML = '';
+
+  try {
+    const form = new FormData();
+    form.append('audio', audioFile);
+    form.append('combined_filename', combinedVideoFilename);
+
+    const resp = await fetch(`${API}/combine_audio`, { method: 'POST', body: form });
+    const data = await resp.json();
+
+    if (!resp.ok) throw new Error(data.error || 'Unknown error');
+
+    statusEl.textContent = 'Done!';
+
+    const card = document.createElement('div');
+    card.className = 'combined-video-card';
+    card.style.marginTop = '16px';
+    card.innerHTML = `<div class="combined-video-card-header">Combined video + audio</div>`;
+    const vid = document.createElement('video');
+    vid.controls = true;
+    vid.src = `${API}/static/videos/${data.filename}`;
+    card.appendChild(vid);
+    resultEl.appendChild(card);
+  } catch (e) {
+    statusEl.textContent = 'Error: ' + e.message;
+    btn.disabled = false;
+  }
+}
+
+// Change byte count into better format
+function formatBytes(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+startModelPoll();
+startWanPoll();
+</script>
+</body>
+</html>
